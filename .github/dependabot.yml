@@ -1,18 +1,32 @@
 # GitHub öffnet automatisch Pull Requests, wenn Pakete, das Docker-Basis-Image
 # oder GitHub-Actions veraltet oder unsicher sind. Die Tests (tests.yml)
-# prüfen jeden dieser Vorschläge.
+# prüfen jeden dieser Vorschläge. Kleine Updates (Patch/Minor) werden danach
+# automatisch gemergt (.github/workflows/dependabot-automerge.yml), größere
+# Sprünge bleiben zur manuellen Prüfung offen.
 version: 2
 updates:
   - package-ecosystem: pip
     directory: "/"
     schedule:
-      interval: weekly
+      interval: monthly
     open-pull-requests-limit: 5
+    groups:
+      python-pakete:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
   - package-ecosystem: docker
     directory: "/"
     schedule:
-      interval: weekly
+      interval: monthly
+    ignore:
+      # Python-Version (3.12 -> 3.13 ...) wird bewusst von Hand angehoben.
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      github-actions:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
