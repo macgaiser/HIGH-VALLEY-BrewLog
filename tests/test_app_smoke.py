@@ -141,3 +141,13 @@ def test_alte_milchsaeure_wird_in_wasserbehandlung_uebernommen(client):
         rows = session.exec(select(WaterTreatment).where(WaterTreatment.batch_id == batch.id)).all()
         assert [(w.name, w.amount, w.unit) for w in rows] == [("Milchsäure 80 %", 4.0, "ml")]
         assert batch.lactic_acid_80_ml is None
+
+
+def test_malzmengen_in_der_sud_ansicht_mit_zwei_nachkommastellen(client):
+    r = client.post(
+        "/batches/new",
+        auth=AUTH,
+        data={"batch_number": "3", "name": "Malz-Sud", "target_volume_l": "20", "grain_malt_name": ["Testmalz"], "grain_amount_kg": ["4.25"], "grain_color_ebc": ["10"], "grain_inventory_id": [""]},
+    )
+    text = client.get(r.headers["location"], auth=AUTH).text
+    assert "4.25 kg" in text and "Schüttung (4.25 kg)" in text
