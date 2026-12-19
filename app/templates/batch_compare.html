@@ -37,7 +37,7 @@
       <td>Malz {{ i + 1 }}</td>
       {% for b in selected %}
       {% set grains = b.grain_additions|sort(attribute="amount_kg", reverse=True) %}
-      <td>{% if i < grains|length %}{{ grains[i].malt_name }} – {{ grains[i].amount_kg|fmt }} kg{% else %}–{% endif %}</td>
+      <td>{% if i < grains|length %}{{ grains[i].malt_name }} – {{ grains[i].amount_kg|fmt(2) }} kg{% else %}–{% endif %}</td>
       {% endfor %}
     </tr>
     {% else %}

@@ -65,21 +65,25 @@
     <table class="mini-table">
       <tr><td>Hauptguss</td><td>{{ batch.main_water_l|fmt }} l</td></tr>
       <tr><td>Nachguss</td><td>{{ batch.sparge_water_l|fmt }} l</td></tr>
-      <tr><td>Milchsäure 80%</td><td>{{ batch.lactic_acid_80_ml|fmt(0) }} ml</td></tr>
+      {% for w in batch.water_treatments %}
+      <tr><td>{{ w.name }}</td><td>{{ w.amount|fmt }} {{ w.unit }}</td></tr>
+      {% else %}
+      <tr><td>Wasserbehandlung</td><td>–</td></tr>
+      {% endfor %}
       <tr><td>Wasserprofil</td><td>{{ batch.water_profile.name if batch.water_profile else "–" }}</td></tr>
     </table>
     </div>
   </section>
 
   <section class="card">
-    <h2><span>Schüttung ({{ m.total_grain_kg|fmt }} kg)</span><img class="step-icon" src="/static/img/step-schroten.png" alt=""></h2>
+    <h2><span>Schüttung ({{ m.total_grain_kg|fmt(2) }} kg)</span><img class="step-icon" src="/static/img/step-schroten.png" alt=""></h2>
     <div class="grain-layout" data-pie-group="grain">
       <div class="table-scroll grain-table-wrap">
       <table class="mini-table">
         {% for g in grain_rows %}
         <tr data-pie-index="{{ g.number }}">
           <td class="grain-badge-cell"><span class="grain-badge" style="background: {{ g.color }}; color: {{ g.text_color }};">{{ g.number }}</span></td>
-          <td>{{ g.name }}</td><td>{{ g.kg|fmt }} kg</td>
+          <td>{{ g.name }}</td><td>{{ g.kg|fmt(2) }} kg</td>
         </tr>
         {% else %}
         <tr><td colspan="3">–</td></tr>

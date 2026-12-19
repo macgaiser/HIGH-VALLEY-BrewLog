@@ -97,3 +97,57 @@ def test_sud_ansicht_hat_bleistifte_und_info_boxen_statt_klick_hinweisen(client)
 def test_etikett_zentriert_das_logo_optisch(client):
     text = client.get("/batches/1/label", auth=AUTH).text
     assert "centerLabelLogo" in text
+
+
+def test_wasserbehandlung_mehrere_zusaetze_speichern_anzeigen_und_kopieren(client):
+    r = client.post(
+        "/batches/new",
+        auth=AUTH,
+        data={
+            "batch_number": "2",
+            "name": "Wasser-Sud",
+            "target_volume_l": "20",
+            "water_name": ["Milchsäure 80 %", "Natron (Natriumhydrogencarbonat)", "Meersalz", ""],
+            "water_amount": ["3,5", "1.2", "0.8", ""],
+            "water_unit": ["ml", "g", "g", "g"],
+        },
+    )
+    assert r.status_code == 303
+    detail = client.get(r.headers["location"], auth=AUTH).text
+    assert "Milchsäure 80 %" in detail and "3.5 ml" in detail
+    assert "Natron" in detail and "1.2 g" in detail and "Meersalz" in detail
+    edit = client.get(r.headers["location"] + "/edit", auth=AUTH).text
+    assert edit.count('name="water_name"') == 4  # 3 Zeilen + Vorlage
+    assert 'list="water-additives"' in edit and 'name="lactic_acid_80_ml"' not in edit
+    batch_id = r.headers["location"].rstrip("/").rsplit("/", 1)[-1]
+    copy = client.post(f"/batches/{batch_id}/copy", auth=AUTH)
+    assert copy.status_code == 303
+    assert "Meersalz" in client.get(copy.headers["location"], auth=AUTH).text
+
+
+def test_alte_milchsaeure_wird_in_wasserbehandlung_uebernommen(client):
+    from sqlmodel import Session, select
+
+    from app.database import _move_lactic_acid_to_water_treatments, engine
+    from app.models import Batch, WaterTreatment
+
+    with Session(engine) as session:
+        batch = Batch(batch_number=99, name="Altbestand", lactic_acid_80_ml=4.0)
+        session.add(batch)
+        session.commit()
+        _move_lactic_acid_to_water_treatments(session)
+        _move_lactic_acid_to_water_treatments(session)  # zweimal: keine Doppelung
+        session.refresh(batch)
+        rows = session.exec(select(WaterTreatment).where(WaterTreatment.batch_id == batch.id)).all()
+        assert [(w.name, w.amount, w.unit) for w in rows] == [("Milchsäure 80 %", 4.0, "ml")]
+        assert batch.lactic_acid_80_ml is None
+
+
+def test_malzmengen_in_der_sud_ansicht_mit_zwei_nachkommastellen(client):
+    r = client.post(
+        "/batches/new",
+        auth=AUTH,
+        data={"batch_number": "3", "name": "Malz-Sud", "target_volume_l": "20", "grain_malt_name": ["Testmalz"], "grain_amount_kg": ["4.25"], "grain_color_ebc": ["10"], "grain_inventory_id": [""]},
+    )
+    text = client.get(r.headers["location"], auth=AUTH).text
+    assert "4.25 kg" in text and "Schüttung (4.25 kg)" in text

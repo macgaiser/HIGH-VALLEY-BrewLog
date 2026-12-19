@@ -204,7 +204,25 @@ function updateColorEbcAutoState() {
   if (!input || !hint) return;
   const rows = activeGrainRows();
   const auto = rows.length > 0 && rows.every((r) => r.ebc !== null);
+  if (auto && !input.readOnly) input.dataset.manual = input.value;
   input.readOnly = auto;
+  if (auto) {
+    // Berechneten Wert live anzeigen (siehe batch_calc.compute_metrics).
+    const volume = parseFloat(document.querySelector('input[name="target_volume_l"]')?.value);
+    const mcu = rows.reduce((sum, r) => sum + (r.kg > 0 && r.ebc > 0 ? r.kg * (r.ebc / 1.97) * 8.3454 : 0), 0);
+    let beerEbc = null;
+    if (volume > 0) beerEbc = mcu > 0 ? Math.round(1.4922 * Math.pow(mcu / volume, 0.6859) * 1.97 * 10) / 10 : 0;
+    input.value = beerEbc === null ? "" : beerEbc;
+    input.placeholder = beerEbc === null ? "Ausschlagwürze eintragen" : "";
+  } else if (input.dataset.manual !== undefined) {
+    input.value = input.dataset.manual;
+    delete input.dataset.manual;
+    input.placeholder = "";
+  }
+  const ebc = parseFloat(input.value);
+  const hex = Number.isFinite(ebc) ? ebcToHex(ebc) : null;
+  input.style.background = hex && auto ? hex : "";
+  input.style.color = hex && auto ? readableTextColor(hex) : "";
 }
 document.addEventListener("change", (event) => {
   if (event.target.closest("[data-grain-select]")) {
@@ -212,6 +230,21 @@ document.addEventListener("change", (event) => {
     updateColorEbcAutoState();
     updateFormSums();
   }
+});
+// Beim Speichern nicht den live berechneten Wert, sondern einen eventuell von
+// Hand eingetragenen Wert (oder nichts) im Farbfeld mitsenden - berechnet wird
+// serverseitig bei jeder Ansicht neu.
+document.addEventListener("submit", (event) => {
+  const input = document.getElementById("color-ebc-input");
+  if (input && input.readOnly && event.target.contains(input)) input.value = input.dataset.manual || "";
+});
+
+// Wasserbehandlung: bei einem bekannten Zusatz die passende Einheit vorwaehlen.
+document.addEventListener("input", (event) => {
+  if (!event.target.matches('input[name="water_name"]')) return;
+  const unit = (window.WATER_ADDITIVES || {})[event.target.value];
+  const select = event.target.closest("tr")?.querySelector('select[name="water_unit"]');
+  if (unit && select) select.value = unit;
 });
 document.addEventListener("input", (event) => {
   if (event.target.matches('input[name="grain_color_ebc"]')) {
@@ -350,6 +383,7 @@ function updateGrainEbcInputs() {
 
 function updateGrainSums() {
   if (!document.querySelector('[data-sums="grain"]')) return;
+  updateColorEbcAutoState();
   const rows = activeGrainRows();
   const volume = parseFloat(document.querySelector('input[name="target_volume_l"]')?.value);
   const totalKg = rows.reduce((sum, r) => sum + r.kg, 0);
