@@ -159,6 +159,8 @@ class Batch(SQLModel, table=True):
 
     main_water_l: Optional[float] = None
     sparge_water_l: Optional[float] = None
+    # Veraltet: seit der Liste Batch.water_treatments nur noch Altlast (wird
+    # beim Start in eine Wasserbehandlung umgezogen und geleert).
     lactic_acid_80_ml: Optional[float] = None
     water_profile_id: Optional[int] = Field(default=None, foreign_key="waterprofile.id")
 
@@ -246,8 +248,26 @@ class Batch(SQLModel, table=True):
     comments: List["BatchComment"] = Relationship(
         back_populates="batch", sa_relationship_kwargs={"cascade": "all, delete-orphan", "order_by": "BatchComment.position"}
     )
+    water_treatments: List["WaterTreatment"] = Relationship(
+        back_populates="batch", sa_relationship_kwargs={"cascade": "all, delete-orphan", "order_by": "WaterTreatment.position"}
+    )
     inventory_transactions: List["InventoryTransaction"] = Relationship(back_populates="batch")
     water_profile: Optional["WaterProfile"] = Relationship()
+
+
+class WaterTreatment(SQLModel, table=True):
+    """Eine Wasserbehandlung eines Suds (z.B. Milchsaeure, Natron, Meersalz,
+    Gips) - frei erweiterbare Liste statt des frueheren Einzelfelds
+    Batch.lactic_acid_80_ml. Keine Verknuepfung mit dem Lagerbestand."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    batch_id: int = Field(foreign_key="batch.id")
+    position: int = 0
+    name: str
+    amount: Optional[float] = None
+    unit: str = "g"
+
+    batch: Batch = Relationship(back_populates="water_treatments")
 
 
 class GrainAddition(SQLModel, table=True):

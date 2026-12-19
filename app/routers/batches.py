@@ -39,6 +39,7 @@ from app.models import (
     InventoryTransaction,
     Logo,
     MashStep,
+    WaterTreatment,
     Settings,
     WaterProfile,
     YeastAddition,
@@ -55,6 +56,21 @@ router = APIRouter(prefix="/batches", tags=["batches"])
 # einfrieren" - dort greift die Sperre aber automatisch, ohne manuelles
 # Speichern (siehe batch_detail unten).
 INVENTORY_LOCK_SUGGESTION_AGE_DAYS = AUTO_LOCK_AGE_DAYS
+
+# Vorschlaege fuer die Wasserbehandlung (Name -> Einheit); eigene Namen lassen
+# sich im Formular frei eintragen.
+WATER_ADDITIVES = {
+    "Milchsäure 80 %": "ml",
+    "Phosphorsäure 85 %": "ml",
+    "Natron (Natriumhydrogencarbonat)": "g",
+    "Meersalz": "g",
+    "Kochsalz": "g",
+    "Gips (Calciumsulfat)": "g",
+    "Calciumchlorid": "g",
+    "Bittersalz (Magnesiumsulfat)": "g",
+    "Campden (Kaliumdisulfit)": "g",
+}
+WATER_UNITS = ["ml", "g", "Stk."]
 
 MASH_STEP_NAMES = [
     "Einmaischen",
@@ -266,6 +282,8 @@ def batch_new_form(request: Request, session: Session = Depends(get_session)):
             "next_number": next_number,
             "default_tasks": default_tasks,
             "mash_step_names": MASH_STEP_NAMES,
+            "water_additives": WATER_ADDITIVES,
+            "water_units": WATER_UNITS,
             "inventory": _inventory_options(session),
             "hop_types": list(HopAdditionType),
             "ebc_color_table": formulas.ebc_color_table(),
@@ -394,7 +412,6 @@ async def _apply_form_to_batch(batch: Batch, form, session: Session) -> None:
     batch.color_ebc = _f(form.get("color_ebc"))
     batch.main_water_l = _f(form.get("main_water_l"))
     batch.sparge_water_l = _f(form.get("sparge_water_l"))
-    batch.lactic_acid_80_ml = _f(form.get("lactic_acid_80_ml"))
     water_profile_id = form.get("water_profile_id")
     batch.water_profile_id = int(water_profile_id) if water_profile_id else None
     batch.boil_time_min = _f(form.get("boil_time_min"))
@@ -421,6 +438,8 @@ async def _apply_form_to_batch(batch: Batch, form, session: Session) -> None:
     for existing in list(batch.grain_additions):
         session.delete(existing)
     for existing in list(batch.mash_steps):
+        session.delete(existing)
+    for existing in list(batch.water_treatments):
         session.delete(existing)
     for existing in list(batch.hop_additions):
         session.delete(existing)
@@ -451,6 +470,23 @@ async def _apply_form_to_batch(batch: Batch, form, session: Session) -> None:
                 inventory_item_id=inv_id,
                 # Manuelle EBC nur ohne Lagerartikel - sonst gilt dessen Eigenfarbe.
                 color_ebc=None if inv_id else (_f(ebcs[i]) if i < len(ebcs) else None),
+            )
+        )
+
+    names = form.getlist("water_name")
+    amounts = form.getlist("water_amount")
+    units = form.getlist("water_unit")
+    for i, name in enumerate(names):
+        if not name.strip():
+            continue
+        unit = units[i] if i < len(units) and units[i] in WATER_UNITS else WATER_ADDITIVES.get(name.strip(), "g")
+        session.add(
+            WaterTreatment(
+                batch_id=batch.id,
+                position=i,
+                name=name.strip(),
+                amount=_f(amounts[i]) if i < len(amounts) else None,
+                unit=unit,
             )
         )
 
@@ -923,6 +959,8 @@ def batch_edit_form(batch_id: int, request: Request, session: Session = Depends(
             "batch": batch,
             "default_tasks": [],
             "mash_step_names": MASH_STEP_NAMES,
+            "water_additives": WATER_ADDITIVES,
+            "water_units": WATER_UNITS,
             "inventory": _inventory_options(session),
             "hop_types": list(HopAdditionType),
             "ebc_color_table": formulas.ebc_color_table(),
@@ -973,7 +1011,6 @@ def batch_copy(batch_id: int, session: Session = Depends(get_session)):
         color_ebc=source.color_ebc,
         main_water_l=source.main_water_l,
         sparge_water_l=source.sparge_water_l,
-        lactic_acid_80_ml=source.lactic_acid_80_ml,
         water_profile_id=source.water_profile_id,
         boil_time_min=source.boil_time_min,
         target_og_plato=source.target_og_plato,
@@ -994,6 +1031,8 @@ def batch_copy(batch_id: int, session: Session = Depends(get_session)):
                 color_ebc=g.color_ebc,
             )
         )
+    for w in source.water_treatments:
+        session.add(WaterTreatment(batch_id=copy.id, position=w.position, name=w.name, amount=w.amount, unit=w.unit))
     for s in source.mash_steps:
         session.add(
             MashStep(

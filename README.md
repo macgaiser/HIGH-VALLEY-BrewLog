@@ -21,7 +21,7 @@ eine SQLite-Datei, kein Cloud-Konto, keine Werbung.
 ### Sude festhalten
 
 Ein Sud pro Datensatz - von der Planung bis zum fertigen Bier: Stammdaten,
-Wasser (inkl. Wasserprofile), Schüttung mit Tortendiagramm, Maischplan,
+Wasser (inkl. Wasserprofile und beliebig vielen Behandlungsschritten wie Milchsäure, Natron oder Salzen), Schüttung mit Tortendiagramm, Maischplan,
 Läuterung, Würzekochen mit Hopfengaben, Hefegabe, Stopfhopfen,
 Karbonisierung (Flasche und Fass), Gärverlauf, Brautag-Zeitplan und
 Kommentare. Fast alles lässt sich direkt in der Sud-Ansicht per Stift-Symbol

@@ -135,6 +135,22 @@ def init_db() -> None:
         _fix_hop_alpha_fractions(session)
         _auto_lock_old_costs(session)
         _keep_legacy_label_logo(session)
+        _move_lactic_acid_to_water_treatments(session)
+
+
+def _move_lactic_acid_to_water_treatments(session: Session) -> None:
+    """Einmalig je Sud: den frueheren Einzelwert "Milchsaeure 80 % (ml)" als
+    erste Wasserbehandlung in die neue Liste uebernehmen und das alte Feld
+    leeren (so entsteht keine Zeile neu, wenn sie spaeter bewusst geloescht
+    wird)."""
+    from app.models import Batch, WaterTreatment
+
+    for batch in session.exec(select(Batch).where(Batch.lactic_acid_80_ml.is_not(None))).all():
+        if not batch.water_treatments:
+            session.add(WaterTreatment(batch_id=batch.id, position=0, name="Milchsäure 80 %", amount=batch.lactic_acid_80_ml, unit="ml"))
+        batch.lactic_acid_80_ml = None
+        session.add(batch)
+    session.commit()
 
 
 _LABEL_LOGO_MARKER = DATA_DIR / ".migrated-label-logo-v1"

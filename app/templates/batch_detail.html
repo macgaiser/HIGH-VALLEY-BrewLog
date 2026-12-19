@@ -65,7 +65,11 @@
     <table class="mini-table">
       <tr><td>Hauptguss</td><td>{{ batch.main_water_l|fmt }} l</td></tr>
       <tr><td>Nachguss</td><td>{{ batch.sparge_water_l|fmt }} l</td></tr>
-      <tr><td>Milchsäure 80%</td><td>{{ batch.lactic_acid_80_ml|fmt(0) }} ml</td></tr>
+      {% for w in batch.water_treatments %}
+      <tr><td>{{ w.name }}</td><td>{{ w.amount|fmt }} {{ w.unit }}</td></tr>
+      {% else %}
+      <tr><td>Wasserbehandlung</td><td>–</td></tr>
+      {% endfor %}
       <tr><td>Wasserprofil</td><td>{{ batch.water_profile.name if batch.water_profile else "–" }}</td></tr>
     </table>
     </div>
