@@ -1,0 +1,27 @@
+# Dependabot-PRs mit kleinen Updates (Patch/Minor) werden automatisch gemergt,
+# sobald der Check "test" grün ist. Größere Sprünge (Major) bleiben offen.
+# Voraussetzung: Settings -> General -> "Allow auto-merge" ist aktiviert.
+name: Dependabot automerge
+
+on: pull_request_target
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  automerge:
+    if: github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dependabot-Metadaten lesen
+        id: meta
+        uses: dependabot/fetch-metadata@v2
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Auto-Merge aktivieren (nur Patch/Minor)
+        if: steps.meta.outputs.update-type != 'version-update:semver-major'
+        run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
